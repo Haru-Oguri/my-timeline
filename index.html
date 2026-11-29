@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>マイ・タイムライン作成</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+/* 画面用 */
+*{box-sizing:border-box}
+body{margin:0;background:#dfe3e6;color:#1a1a1a;font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","YuGothic","Meiryo",sans-serif}
+.tools{max-width:860px;margin:16px auto 10px;padding:14px 18px;background:#fff;border-radius:8px;font-size:14px;line-height:1.6}
+.tools h1{font-size:18px;margin:0 0 6px}
+.tools ol{margin:4px 0 8px;padding-left:1.4em}
+.sel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px;margin-top:6px}
+.sel label{display:flex;gap:6px;align-items:center;font-size:13px}
+.sel select{flex:1;min-width:0;font-size:13px;padding:4px}
+#status{margin-top:6px;font-size:13px;color:#0b5394;min-height:1.4em}
+#status.err{color:#c00}
+.wrap{width:794px;margin:0 auto 40px;position:relative}
+#printBtn{position:absolute;top:10px;right:10px;z-index:2000;background:#c62828;color:#fff;border:0;border-radius:6px;padding:9px 16px;font-size:15px;font-weight:bold;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+#printBtn:disabled{background:#999;cursor:wait}
+#fallbackBtn{display:none;position:absolute;top:52px;right:10px;z-index:2000;background:#fff;border:1px solid #c62828;color:#c62828;border-radius:6px;padding:6px 10px;font-size:12px;cursor:pointer}
+
+/* A4シート：794×1123px（96dpi相当） */
+#sheet{width:794px;height:1123px;background:#fff;padding:22px 30px 14px;display:flex;flex-direction:column;box-shadow:0 2px 12px rgba(0,0,0,.25);overflow:hidden}
+.head{display:flex;align-items:baseline;gap:12px;height:40px;border-bottom:3px solid #1a1a1a;margin-bottom:8px}
+.head h2{font-size:24px;margin:0;letter-spacing:.02em}
+#fam{border-bottom:1px dashed transparent;outline:none}
+#fam:hover,#fam:focus{border-bottom-color:#888}
+.head .date{font-size:12px;color:#444;margin-left:auto;margin-right:110px}
+.sec{font-size:14px;font-weight:bold;margin:0 0 4px;display:flex;align-items:center;gap:8px}
+.sec::before{content:"";width:6px;height:15px;background:#1a1a1a;display:inline-block}
+
+.mapbox{position:relative;height:392px;border:1px solid #555}
+#map{position:absolute;inset:0;background:#f4f4f0}
+#snap{position:absolute;inset:0;width:100%;height:100%;display:none;z-index:450}
+.legend{position:absolute;left:6px;bottom:6px;z-index:600;background:rgba(255,255,255,.92);border:1px solid #888;padding:4px 6px;font-size:10px;line-height:1.35}
+.legend b{display:block;font-size:10.5px;margin-bottom:2px}
+.legend i{display:inline-block;width:14px;height:9px;margin-right:4px;vertical-align:-1px;border:1px solid #999}
+.marks{position:absolute;right:6px;bottom:6px;z-index:600;background:rgba(255,255,255,.92);border:1px solid #888;padding:4px 6px;font-size:10px;line-height:1.6}
+.marks span{display:inline-block;width:15px;height:15px;border-radius:50%;color:#fff;font-size:8px;text-align:center;line-height:15px;margin-right:3px;vertical-align:-3px;font-weight:bold}
+.hint{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:700;background:#c62828;color:#fff;padding:5px 12px;border-radius:14px;font-size:13px;pointer-events:none}
+
+.shel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 14px;font-size:11.5px;margin:5px 0 9px;line-height:1.45}
+.shel div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tag{display:inline-block;color:#fff;font-weight:bold;border-radius:3px;padding:0 5px;margin-right:4px;font-size:10.5px}
+.fl{background:#1565c0}.eq{background:#e65100}
+
+.must{background:#aa00aa;color:#fff;font-weight:bold;font-size:13px;text-align:center;padding:3px;margin-bottom:4px;border-radius:3px}
+table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:11.5px}
+th,td{border:1px solid #333;padding:3px 4px;vertical-align:middle;line-height:1.35}
+th{background:#eceff1;font-size:11.5px;height:24px}
+td.lv{text-align:center;font-weight:bold;font-size:12px;line-height:1.2}
+td.lv b{display:block;font-size:20px}
+tbody tr{height:61px}
+td.info{font-weight:bold}
+td.info small{display:block;font-weight:normal;font-size:9.5px;color:#333}
+td.write{background:#fff}
+.l1{background:#fff;color:#000}.l2{background:#f2e700;color:#000}.l3{background:#ff2800;color:#fff}.l4{background:#aa00aa;color:#fff}.l5{background:#0c000c;color:#fff}
+
+.contact{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px;margin-top:4px}
+.contact div{border:1.5px solid #333;height:56px;padding:2px 6px;font-size:12px;font-weight:bold;border-radius:3px}
+.foot{margin-top:auto;font-size:8.5px;color:#555;line-height:1.4;padding-top:4px}
+
+.pin{width:24px;height:24px;border-radius:50%;color:#fff;font-size:10px;font-weight:bold;text-align:center;line-height:20px;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.6)}
+.leaflet-container{font-family:inherit}
+
+@media print{
+  @page{size:A4 portrait;margin:0}
+  body{background:#fff}
+  .tools,#printBtn,#fallbackBtn,.leaflet-control-zoom,.hint{display:none!important}
+  .wrap{margin:0}
+  #sheet{box-shadow:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+
+<div class="tools">
+  <h1>マイ・タイムライン作成</h1>
+  <ol>
+    <li>地図上の<b>自宅の場所をクリック</b>して、家のアイコンを置きます（ドラッグで微調整できます）。住所の入力は不要です。</li>
+    <li>近くの指定緊急避難場所（洪水・地震 各2ヶ所）が自動で選ばれます。下の欄で別の場所に変更できます。</li>
+    <li>地図の拡大・位置を整えてから、右上の<b>「印刷（PDF）」</b>を押すとA4縦のPDFがダウンロードされます。</li>
+  </ol>
+  <div class="sel">
+    <label>洪水①<select id="s_fl0"></select></label>
+    <label>地震①<select id="s_eq0"></select></label>
+    <label>洪水②<select id="s_fl1"></select></label>
+    <label>地震②<select id="s_eq1"></select></label>
+  </div>
+  <div id="status">地図の自宅の位置をクリックしてください。</div>
+  <div style="font-size:12px;color:#555">※避難場所は国土地理院のデータ（市町村が登録・公開に同意したもの）から直線距離で選んでいます。実際の道順・安全性は市町村のハザードマップ等で必ずご確認ください。自宅の位置はこのパソコンのブラウザ内にだけ保存されます。</div>
+</div>
+
+<div class="wrap">
+  <button id="printBtn" data-html2canvas-ignore>印刷（PDF）</button>
+  <button id="fallbackBtn" data-html2canvas-ignore>ブラウザの印刷機能で保存</button>
+
+  <div id="sheet">
+    <div class="head">
+      <h2><span id="fam" contenteditable="true" spellcheck="false">わが家</span>のマイ・タイムライン</h2>
+      <span class="date" id="date"></span>
+    </div>
+
+    <div class="sec">ハザードマップ（洪水浸水想定区域・想定最大規模）と避難場所</div>
+    <div class="mapbox">
+      <div id="map"></div>
+      <img id="snap" alt="">
+      <div class="hint" id="hint" data-html2canvas-ignore>自宅の場所をクリック</div>
+      <div class="legend">
+        <b>想定される浸水の深さ</b>
+        <i style="background:#f7f5a9"></i>0.5m未満<br>
+        <i style="background:#ffd8c0"></i>0.5〜3m<br>
+        <i style="background:#ffb7b7"></i>3〜5m<br>
+        <i style="background:#ff9191"></i>5〜10m<br>
+        <i style="background:#f285c9"></i>10〜20m<br>
+        <i style="background:#dc7adc"></i>20m以上
+      </div>
+      <div class="marks">
+        <span style="background:#c62828;border-radius:2px">家</span>自宅<br>
+        <span style="background:#1565c0">洪</span>避難場所（洪水）<br>
+        <span style="background:#e65100">地</span>避難場所（地震）
+      </div>
+    </div>
+    <div class="shel" id="shelList"></div>
+
+    <div class="sec">マイ・タイムライン（大雨・河川の氾濫）</div>
+    <div class="must">警戒レベル４までに必ず避難！</div>
+    <table>
+      <colgroup><col style="width:62px"><col style="width:104px"><col style="width:104px"><col style="width:112px"><col><col></colgroup>
+      <thead><tr><th>警戒<br>レベル</th><th>大雨の情報</th><th>河川氾濫の情報</th><th>避難情報</th><th>私の行動</th><th>家族の行動</th></tr></thead>
+      <tbody id="tl"></tbody>
+    </table>
+
+    <div class="sec" style="margin-top:9px">連絡欄</div>
+    <div class="contact">
+      <div>避難先</div>
+      <div>集合場所</div>
+      <div>災害時伝言ダイヤル</div>
+      <div>LINE　無事確認</div>
+    </div>
+
+    <div class="foot">
+      出典：地図＝国土地理院「地理院タイル（淡色地図）」／洪水浸水想定区域＝ハザードマップポータルサイト（国土交通省各地方整備局等、都道府県）／避難場所＝国土地理院「指定緊急避難場所データ」／タイムライン様式＝神奈川県「マイ・タイムライン作成シート」を参考に作成。最新の情報は市町村のハザードマップをご確認ください。
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const status = (msg, err) => { const s = $('status'); s.textContent = msg; s.className = err ? 'err' : ''; };
+
+/* ---- タイムライン（神奈川県 令和8年5月版の名称） ---- */
+const LV = [
+  {n:1, c:'l1', rain:'早期注意情報', river:'早期注意情報', ev:'―', note:'災害への心構えを高める'},
+  {n:2, c:'l2', rain:'大雨注意報', river:'氾濫注意報', ev:'―', note:'避難場所・避難経路を確認'},
+  {n:3, c:'l3', rain:'大雨警報', river:'氾濫警報', ev:'高齢者等避難', note:'避難に時間のかかる人は避難'},
+  {n:4, c:'l4', rain:'大雨危険警報', river:'氾濫危険警報', ev:'避難指示', note:'危険な場所から全員避難'},
+  {n:5, c:'l5', rain:'大雨特別警報', river:'氾濫特別警報', ev:'緊急安全確保', note:'命の危険 直ちに安全確保'}
+];
+$('tl').innerHTML = LV.map(l => `<tr>
+  <td class="lv ${l.c}">レベル<b>${l.n}</b></td>
+  <td class="info">${l.rain}</td>
+  <td class="info">${l.river}</td>
+  <td class="info">${l.ev}<small>${l.note}</small></td>
+  <td class="write"></td><td class="write"></td></tr>`).join('');
+
+const d = new Date();
+$('date').textContent = `作成日：${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日`;
+
+/* ---- 名前の保存 ---- */
+try { const f = localStorage.getItem('mtl_fam'); if (f) $('fam').textContent = f; } catch(e) {}
+$('fam').addEventListener('input', () => { try { localStorage.setItem('mtl_fam', $('fam').textContent); } catch(e) {} });
+$('fam').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } });
+
+/* ---- 地図 ---- */
+const map = L.map('map', {zoomControl:true, attributionControl:false}).setView([36.3147, 139.8003], 13);
+const base = L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png',
+  {maxZoom:18, maxNativeZoom:18, minZoom:5, crossOrigin:true}).addTo(map);
+const FLOOD_OP = 0.75;
+const flood = L.tileLayer('https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/{z}/{x}/{y}.png',
+  {maxZoom:18, maxNativeZoom:17, minZoom:5, opacity:FLOOD_OP, crossOrigin:true}).addTo(map);
+L.control.scale({imperial:false, position:'topleft'}).addTo(map);
+map.zoomControl.getContainer().setAttribute('data-html2canvas-ignore', '');
+
+const HOUSE_SVG = '<svg width="28" height="28" viewBox="0 0 28 28"><path d="M14 2 L26 13 H22 V26 H6 V13 H2 Z" fill="#c62828" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><rect x="11.5" y="17" width="5" height="9" fill="#fff"/></svg>';
+const homeIcon = L.divIcon({html:HOUSE_SVG, className:'', iconSize:[28,28], iconAnchor:[14,26]});
+const pinIcon = (cls, label) => L.divIcon({html:`<div class="pin" style="background:${cls==='fl'?'#1565c0':'#e65100'}">${label}</div>`, className:'', iconSize:[24,24], iconAnchor:[12,12]});
+
+let home = null;          // L.marker
+let cand = {fl:[], eq:[]}; // 候補（近い順）
+let chosen = {fl:[0,1], eq:[0,1]};
+const shelMarkers = [];
+
+function setHome(latlng, fit) {
+  if (!home) {
+    home = L.marker(latlng, {icon:homeIcon, draggable:true, zIndexOffset:1000}).addTo(map);
+    home.on('dragend', () => { saveHome(); findShelters(false); });
+  } else home.setLatLng(latlng);
+  $('hint').style.display = 'none';
+  saveHome();
+  findShelters(fit);
+}
+function saveHome() { try { const p = home.getLatLng(); localStorage.setItem('mtl_home', JSON.stringify([p.lat, p.lng, map.getZoom()])); } catch(e) {} }
+map.on('click', e => { if (!home) setHome(e.latlng, true); });
+
+/* ---- 避難場所（国土地理院 指定緊急避難場所 skhb01=洪水, skhb04=地震, z10） ---- */
+const tileXY = (lat, lng, z) => {
+  const n = 2 ** z, r = lat * Math.PI / 180;
+  return [Math.floor((lng + 180) / 360 * n), Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n)];
+};
+const dist = (a, b) => { // km
+  const R = 6371, t = Math.PI / 180, dLa = (b[0]-a[0])*t, dLo = (b[1]-a[1])*t;
+  const h = Math.sin(dLa/2)**2 + Math.cos(a[0]*t)*Math.cos(b[0]*t)*Math.sin(dLo/2)**2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+};
+const cache = {};
+async function loadType(code, lat, lng) {
+  const [cx, cy] = tileXY(lat, lng, 10), jobs = [];
+  for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+    const url = `https://cyberjapandata.gsi.go.jp/xyz/${code}/10/${cx+dx}/${cy+dy}.geojson`;
+    if (!cache[url]) cache[url] = fetch(url).then(r => r.ok ? r.json() : {features:[]}).catch(() => ({features:[], failed:true}));
+    jobs.push(cache[url]);
+  }
+  const res = await Promise.all(jobs);
+  const failed = res.length > 0 && res.every(r => r.failed);
+  const seen = new Set(), out = [];
+  for (const fc of res) for (const f of (fc.features || [])) {
+    if (!f.geometry || f.geometry.type !== 'Point') continue;
+    const [x, y] = f.geometry.coordinates, p = f.properties || {};
+    const name = p.name || p['名称'] || '名称不明';
+    const key = name + x.toFixed(5) + y.toFixed(5);
+    if (seen.has(key)) continue; seen.add(key);
+    out.push({name, addr: p.address || p['住所'] || '', lat:y, lng:x, km: dist([lat,lng],[y,x])});
+  }
+  out.sort((a, b) => a.km - b.km);
+  return {list: out.slice(0, 10), failed};
+}
+
+async function findShelters(fit) {
+  const p = home.getLatLng();
+  status('近くの避難場所を探しています…');
+  const [fl, eq] = await Promise.all([loadType('skhb01', p.lat, p.lng), loadType('skhb04', p.lat, p.lng)]);
+  cand = {fl: fl.list, eq: eq.list};
+  chosen = {fl:[0,1], eq:[0,1]};
+  fillSelects();
+  drawShelters(fit);
+  if (fl.failed && eq.failed) status('避難場所データを読み込めませんでした。インターネット接続をご確認ください。', true);
+  else if (!cand.fl.length || !cand.eq.length) status('近くに登録された避難場所が見つからない種類があります。市町村のハザードマップをご確認ください。', true);
+  else status('避難場所を選びました。必要なら上の欄で変更し、「印刷（PDF）」を押してください。');
+}
+
+function fillSelects() {
+  for (const t of ['fl','eq']) for (const i of [0,1]) {
+    const s = $(`s_${t}${i}`);
+    s.innerHTML = cand[t].length
+      ? cand[t].map((c, k) => `<option value="${k}">${esc(c.name)}（約${c.km.toFixed(1)}km）</option>`).join('') + '<option value="-1">（表示しない）</option>'
+      : '<option value="-1">候補なし</option>';
+    s.value = cand[t][chosen[t][i]] ? chosen[t][i] : -1;
+    if (!cand[t][chosen[t][i]]) chosen[t][i] = -1;
+  }
+}
+for (const t of ['fl','eq']) for (const i of [0,1]) $(`s_${t}${i}`).addEventListener('change', e => { chosen[t][i] = +e.target.value; drawShelters(false); });
+
+function picked() {
+  const out = [];
+  for (const t of ['fl','eq']) chosen[t].forEach((k, i) => { if (k >= 0 && cand[t][k]) out.push({t, i, ...cand[t][k]}); });
+  return out;
+}
+function drawShelters(fit) {
+  shelMarkers.splice(0).forEach(m => map.removeLayer(m));
+  const ps = picked(), lbl = s => (s.t === 'fl' ? '洪' : '地') + (s.i + 1);
+  for (const s of ps) shelMarkers.push(L.marker([s.lat, s.lng], {icon:pinIcon(s.t, lbl(s))}).bindTooltip(s.name).addTo(map));
+  const row = (t, i) => {
+    const k = chosen[t][i], s = cand[t][k], tag = `<span class="tag ${t}">${t==='fl'?'洪水':'地震'}${i?'②':'①'}</span>`;
+    return `<div>${tag}${s ? `${esc(s.name)}（約${s.km.toFixed(1)}km）` : '　'}</div>`;
+  };
+  $('shelList').innerHTML = row('fl',0) + row('eq',0) + row('fl',1) + row('eq',1);
+  if (fit && home) {
+    const b = L.latLngBounds([home.getLatLng(), ...ps.map(s => [s.lat, s.lng])]);
+    map.fitBounds(b, {padding:[40,40], maxZoom:16});
+  }
+}
+$('shelList').innerHTML = ['洪水①','地震①','洪水②','地震②'].map((t,i) => `<div><span class="tag ${i%2?'eq':'fl'}">${t}</span>　</div>`).join('');
+
+/* 保存済みの自宅を復元 */
+try {
+  const h = JSON.parse(localStorage.getItem('mtl_home') || 'null');
+  if (h) { map.setView([h[0], h[1]], h[2] || 15); setHome(L.latLng(h[0], h[1]), false); }
+} catch(e) {}
+
+/* ---- 地図を1枚の画像にする（タイル＋記号） ---- */
+function drawHouse(ctx, x, y) {
+  ctx.save(); ctx.translate(x - 14, y - 26);
+  ctx.beginPath(); ctx.moveTo(14,2); ctx.lineTo(26,13); ctx.lineTo(22,13); ctx.lineTo(22,26); ctx.lineTo(6,26); ctx.lineTo(6,13); ctx.lineTo(2,13); ctx.closePath();
+  ctx.fillStyle = '#c62828'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.lineJoin = 'round'; ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.fillRect(11.5, 17, 5, 9); ctx.restore();
+}
+function drawPin(ctx, x, y, color, label) {
+  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 3;
+  ctx.beginPath(); ctx.arc(x, y, 12, 0, Math.PI*2); ctx.fillStyle = '#fff'; ctx.fill();
+  ctx.shadowBlur = 0; ctx.beginPath(); ctx.arc(x, y, 10, 0, Math.PI*2); ctx.fillStyle = color; ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(label, x, y + 0.5); ctx.restore();
+}
+function snapshotMap() {
+  const el = $('map'), W = el.clientWidth, H = el.clientHeight, S = 3, cr = el.getBoundingClientRect();
+  const cv = document.createElement('canvas'); cv.width = W * S; cv.height = H * S;
+  const ctx = cv.getContext('2d'); ctx.scale(S, S); ctx.fillStyle = '#f4f4f0'; ctx.fillRect(0, 0, W, H);
+  ctx.imageSmoothingQuality = 'high';
+  for (const [layer, op] of [[base, 1], [flood, FLOOD_OP]]) {
+    ctx.globalAlpha = op;
+    for (const img of layer.getContainer().querySelectorAll('img.leaflet-tile-loaded')) {
+      const r = img.getBoundingClientRect();
+      if (r.right < cr.left || r.left > cr.right || r.bottom < cr.top || r.top > cr.bottom) continue;
+      ctx.drawImage(img, r.left - cr.left, r.top - cr.top, r.width, r.height);
+    }
+  }
+  ctx.globalAlpha = 1;
+  for (const s of picked()) {
+    const pt = map.latLngToContainerPoint([s.lat, s.lng]);
+    drawPin(ctx, pt.x, pt.y, s.t === 'fl' ? '#1565c0' : '#e65100', (s.t === 'fl' ? '洪' : '地') + (s.i + 1));
+  }
+  if (home) { const pt = map.latLngToContainerPoint(home.getLatLng()); drawHouse(ctx, pt.x, pt.y); }
+  return cv.toDataURL('image/png'); // CORS不可の場合はここで例外
+}
+const waitTiles = () => new Promise(res => {
+  let n = 0; const tick = () => {
+    const loading = document.querySelectorAll('#map img.leaflet-tile:not(.leaflet-tile-loaded)').length;
+    if (!loading || n++ > 40) res(); else setTimeout(tick, 150);
+  }; tick();
+});
+
+/* ---- PDF出力 ---- */
+$('printBtn').addEventListener('click', async () => {
+  const btn = $('printBtn'), snap = $('snap'), sheet = $('sheet');
+  if (!home) { status('先に地図上で自宅の位置をクリックしてください。', true); return; }
+  if (!window.html2canvas || !window.jspdf) { status('PDF作成用の部品を読み込めませんでした。インターネット接続をご確認ください。', true); $('fallbackBtn').style.display = 'block'; return; }
+  btn.disabled = true; btn.textContent = '作成中…'; status('PDFを作成しています…');
+  try {
+    await waitTiles();
+    snap.src = snapshotMap();
+    await new Promise(r => { if (snap.complete) r(); else snap.onload = r; });
+    snap.style.display = 'block';
+    document.querySelectorAll('#map .leaflet-pane').forEach(p => p.style.visibility = 'hidden');
+    const canvas = await html2canvas(sheet, {scale:3, useCORS:true, backgroundColor:'#ffffff', logging:false, width:794, height:1123, windowWidth:document.documentElement.scrollWidth});
+    const pdf = new window.jspdf.jsPDF({orientation:'portrait', unit:'mm', format:'a4'});
+    pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, 210, 297);
+    const fam = ($('fam').textContent || 'わが家').trim().replace(/[\\/:*?"<>|]/g, '');
+    pdf.save(`マイタイムライン_${fam}.pdf`);
+    status('PDFをダウンロードしました。A4・カラー・「実際のサイズ（100%）」で印刷してください。');
+  } catch (e) {
+    console.error(e);
+    status('PDFの直接作成に失敗しました（地図画像の取り込み制限の可能性）。下の「ブラウザの印刷機能で保存」をお使いください。', true);
+    $('fallbackBtn').style.display = 'block';
+  } finally {
+    snap.style.display = 'none';
+    document.querySelectorAll('#map .leaflet-pane').forEach(p => p.style.visibility = '');
+    btn.disabled = false; btn.textContent = '印刷（PDF）';
+  }
+});
+$('fallbackBtn').addEventListener('click', () => window.print());
+}
+</script>
+</body>
+</html>
