@@ -32,7 +32,7 @@ body{margin:0;background:#dfe3e6;color:#1a1a1a;font-family:"Hiragino Sans","Hira
 .sec{font-size:14px;font-weight:bold;margin:0 0 4px;display:flex;align-items:center;gap:8px}
 .sec::before{content:"";width:6px;height:15px;background:#1a1a1a;display:inline-block}
 
-.mapbox{position:relative;height:392px;border:1px solid #555}
+.mapbox{position:relative;height:350px;border:1px solid #555}
 #map{position:absolute;inset:0;background:#f4f4f0}
 #snap{position:absolute;inset:0;width:100%;height:100%;display:none;z-index:450}
 .legend{position:absolute;left:6px;bottom:6px;z-index:600;background:rgba(255,255,255,.92);border:1px solid #888;padding:4px 6px;font-size:10px;line-height:1.35}
@@ -42,10 +42,13 @@ body{margin:0;background:#dfe3e6;color:#1a1a1a;font-family:"Hiragino Sans","Hira
 .marks span{display:inline-block;width:15px;height:15px;border-radius:50%;color:#fff;font-size:8px;text-align:center;line-height:15px;margin-right:3px;vertical-align:-3px;font-weight:bold}
 .hint{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:700;background:#c62828;color:#fff;padding:5px 12px;border-radius:14px;font-size:13px;pointer-events:none}
 
-.shel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 14px;font-size:11.5px;margin:5px 0 9px;line-height:1.45}
+.shel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px 14px;font-size:11px;margin:4px 0 7px;line-height:1.4}
+.shel .cap{grid-column:1/-1;font-size:9.5px;color:#444;white-space:normal}
 .shel div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tag{display:inline-block;color:#fff;font-weight:bold;border-radius:3px;padding:0 5px;margin-right:4px;font-size:10.5px}
 .fl{background:#1565c0}.eq{background:#e65100}
+.tag.hfl{background:#fff;color:#1565c0;border:1.5px solid #1565c0;border-radius:0;padding:0 4px}
+.tag.heq{background:#fff;color:#e65100;border:1.5px solid #e65100;border-radius:0;padding:0 4px}
 
 .must{background:#aa00aa;color:#fff;font-weight:bold;font-size:13px;text-align:center;padding:3px;margin-bottom:4px;border-radius:3px}
 table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:11.5px}
@@ -81,17 +84,21 @@ td.write{background:#fff}
   <h1>マイ・タイムライン作成</h1>
   <ol>
     <li>地図上の<b>自宅の場所をクリック</b>して、家のアイコンを置きます（ドラッグで微調整できます）。住所の入力は不要です。</li>
-    <li>近くの指定緊急避難場所（洪水・地震 各2ヶ所）が自動で選ばれます。下の欄で別の場所に変更できます。</li>
+    <li>近くの<b>避難場所</b>（指定緊急避難場所）と<b>避難所</b>（指定避難所）が、洪水・地震 各2ヶ所ずつ自動で選ばれます。下の欄で別の場所に変更できます。</li>
     <li>地図の拡大・位置を整えてから、右上の<b>「印刷（PDF）」</b>を押すとA4縦のPDFがダウンロードされます。</li>
   </ol>
   <div class="sel">
-    <label>洪水①<select id="s_fl0"></select></label>
-    <label>地震①<select id="s_eq0"></select></label>
-    <label>洪水②<select id="s_fl1"></select></label>
-    <label>地震②<select id="s_eq1"></select></label>
+    <label>避難場所 洪水①<select id="s_fl0"></select></label>
+    <label>避難場所 地震①<select id="s_eq0"></select></label>
+    <label>避難場所 洪水②<select id="s_fl1"></select></label>
+    <label>避難場所 地震②<select id="s_eq1"></select></label>
+    <label>避難所 洪水Ａ<select id="s_hfl0"></select></label>
+    <label>避難所 地震Ａ<select id="s_heq0"></select></label>
+    <label>避難所 洪水Ｂ<select id="s_hfl1"></select></label>
+    <label>避難所 地震Ｂ<select id="s_heq1"></select></label>
   </div>
   <div id="status">地図の自宅の位置をクリックしてください。</div>
-  <div style="font-size:12px;color:#555">※避難場所は国土地理院のデータ（市町村が登録・公開に同意したもの）から直線距離で選んでいます。実際の道順・安全性は市町村のハザードマップ等で必ずご確認ください。自宅の位置はこのパソコンのブラウザ内にだけ保存されます。</div>
+  <div style="font-size:12px;color:#555">※避難場所・避難所は国土地理院のデータ（市町村が登録・公開に同意したもの）から直線距離で選んでいます。避難所のデータには災害種別の区分がないため、洪水（地震）対応の避難場所と同じ施設になっている避難所を「洪水（地震）対応の避難所」としています。実際の道順・安全性は市町村のハザードマップ等で必ずご確認ください。自宅の位置はこのパソコンのブラウザ内にだけ保存されます。</div>
 </div>
 
 <div class="wrap">
@@ -104,7 +111,7 @@ td.write{background:#fff}
       <span class="date" id="date"></span>
     </div>
 
-    <div class="sec">ハザードマップ（洪水浸水想定区域・想定最大規模）と避難場所</div>
+    <div class="sec">ハザードマップ（洪水浸水想定区域・想定最大規模）と避難場所・避難所</div>
     <div class="mapbox">
       <div id="map"></div>
       <img id="snap" alt="">
@@ -121,7 +128,9 @@ td.write{background:#fff}
       <div class="marks">
         <span style="background:#c62828;border-radius:2px">家</span>自宅<br>
         <span style="background:#1565c0">洪</span>避難場所（洪水）<br>
-        <span style="background:#e65100">地</span>避難場所（地震）
+        <span style="background:#e65100">地</span>避難場所（地震）<br>
+        <span style="background:#1565c0;border-radius:0">洪</span>避難所（洪水）<br>
+        <span style="background:#e65100;border-radius:0">地</span>避難所（地震）
       </div>
     </div>
     <div class="shel" id="shelList"></div>
@@ -143,7 +152,7 @@ td.write{background:#fff}
     </div>
 
     <div class="foot">
-      出典：地図＝国土地理院「地理院タイル（淡色地図）」／洪水浸水想定区域＝ハザードマップポータルサイト（国土交通省各地方整備局等、都道府県）／避難場所＝国土地理院「指定緊急避難場所データ」／タイムライン様式＝神奈川県「マイ・タイムライン作成シート」を参考に作成。最新の情報は市町村のハザードマップをご確認ください。
+      出典：地図＝国土地理院「地理院タイル（淡色地図）」／洪水浸水想定区域＝ハザードマップポータルサイト（国土交通省各地方整備局等、都道府県）／避難場所・避難所＝国土地理院「指定緊急避難場所データ」「指定避難所データ」／タイムライン様式＝神奈川県「マイ・タイムライン作成シート」を参考に作成。最新の情報は市町村のハザードマップをご確認ください。
     </div>
   </div>
 </div>
@@ -192,11 +201,25 @@ map.zoomControl.getContainer().setAttribute('data-html2canvas-ignore', '');
 
 const HOUSE_SVG = '<svg width="28" height="28" viewBox="0 0 28 28"><path d="M14 2 L26 13 H22 V26 H6 V13 H2 Z" fill="#c62828" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><rect x="11.5" y="17" width="5" height="9" fill="#fff"/></svg>';
 const homeIcon = L.divIcon({html:HOUSE_SVG, className:'', iconSize:[28,28], iconAnchor:[14,26]});
-const pinIcon = (cls, label) => L.divIcon({html:`<div class="pin" style="background:${cls==='fl'?'#1565c0':'#e65100'}">${label}</div>`, className:'', iconSize:[24,24], iconAnchor:[12,12]});
+/* 種類：色＝災害（青＝洪水・橙＝地震）、形＝丸は避難場所・四角は避難所 */
+const KIND = {
+  fl:  {color:'#1565c0', sq:false, mark:'洪', tag:'避難場所 洪水', no:['①','②']},
+  eq:  {color:'#e65100', sq:false, mark:'地', tag:'避難場所 地震', no:['①','②']},
+  hfl: {color:'#1565c0', sq:true,  mark:'洪', tag:'避難所 洪水',   no:['Ａ','Ｂ']},
+  heq: {color:'#e65100', sq:true,  mark:'地', tag:'避難所 地震',   no:['Ａ','Ｂ']}
+};
+const TYPES = ['fl','eq','hfl','heq'];
+const markLabel = s => KIND[s.t].mark + (KIND[s.t].sq ? 'AB'[s.i] : s.i + 1);
+const OFF = 13; // 重なった記号をずらす幅（px）
+const pinIcon = s => {
+  const k = KIND[s.t], o = s.off * OFF;
+  return L.divIcon({html:`<div class="pin" style="background:${k.color};border-radius:${k.sq?'3px':'50%'}">${markLabel(s)}</div>`,
+    className:'', iconSize:[24,24], iconAnchor:[12 - o, 12 + o]});
+};
 
 let home = null;          // L.marker
-let cand = {fl:[], eq:[]}; // 候補（近い順）
-let chosen = {fl:[0,1], eq:[0,1]};
+let cand = {fl:[], eq:[], hfl:[], heq:[]}; // 候補（近い順）
+let chosen = {fl:[0,1], eq:[0,1], hfl:[0,1], heq:[0,1]};
 const shelMarkers = [];
 
 function setHome(latlng, fit) {
@@ -211,7 +234,7 @@ function setHome(latlng, fit) {
 function saveHome() { try { const p = home.getLatLng(); localStorage.setItem('mtl_home', JSON.stringify([p.lat, p.lng, map.getZoom()])); } catch(e) {} }
 map.on('click', e => { if (!home) setHome(e.latlng, true); });
 
-/* ---- 避難場所（国土地理院 指定緊急避難場所 skhb01=洪水, skhb04=地震, z10） ---- */
+/* ---- 国土地理院データ（z10）：skhb01=避難場所(洪水) skhb04=避難場所(地震) sih=指定避難所 ---- */
 const tileXY = (lat, lng, z) => {
   const n = 2 ** z, r = lat * Math.PI / 180;
   return [Math.floor((lng + 180) / 360 * n), Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n)];
@@ -221,6 +244,7 @@ const dist = (a, b) => { // km
   const h = Math.sin(dLa/2)**2 + Math.cos(a[0]*t)*Math.cos(b[0]*t)*Math.sin(dLo/2)**2;
   return 2 * R * Math.asin(Math.sqrt(h));
 };
+const norm = s => String(s || '').normalize('NFKC').replace(/\s/g, '');
 const cache = {};
 async function loadType(code, lat, lng) {
   const [cx, cy] = tileXY(lat, lng, 10), jobs = [];
@@ -241,54 +265,63 @@ async function loadType(code, lat, lng) {
     out.push({name, addr: p.address || p['住所'] || '', lat:y, lng:x, km: dist([lat,lng],[y,x])});
   }
   out.sort((a, b) => a.km - b.km);
-  return {list: out.slice(0, 10), failed};
+  return {list: out, failed};
 }
+// 同じ施設か：位置が100m以内、または同じ名称で2km以内
+const samePlace = (a, b) => { const d = dist([a.lat,a.lng],[b.lat,b.lng]); return d < 0.1 || (d < 2 && norm(a.name) === norm(b.name)); };
 
 async function findShelters(fit) {
   const p = home.getLatLng();
-  status('近くの避難場所を探しています…');
-  const [fl, eq] = await Promise.all([loadType('skhb01', p.lat, p.lng), loadType('skhb04', p.lat, p.lng)]);
-  cand = {fl: fl.list, eq: eq.list};
-  chosen = {fl:[0,1], eq:[0,1]};
+  status('近くの避難場所・避難所を探しています…');
+  const [fl, eq, sih] = await Promise.all([loadType('skhb01', p.lat, p.lng), loadType('skhb04', p.lat, p.lng), loadType('sih', p.lat, p.lng)]);
+  // 避難所データには災害種別がないため、洪水（地震）対応の避難場所と同じ施設の避難所を対象にする
+  const near = sih.list.slice(0, 300);
+  const hfl = near.filter(s => fl.list.some(m => samePlace(s, m)));
+  const heq = near.filter(s => eq.list.some(m => samePlace(s, m)));
+  cand = {fl: fl.list.slice(0,10), eq: eq.list.slice(0,10), hfl: hfl.slice(0,10), heq: heq.slice(0,10)};
+  chosen = {fl:[0,1], eq:[0,1], hfl:[0,1], heq:[0,1]};
   fillSelects();
   drawShelters(fit);
-  if (fl.failed && eq.failed) status('避難場所データを読み込めませんでした。インターネット接続をご確認ください。', true);
-  else if (!cand.fl.length || !cand.eq.length) status('近くに登録された避難場所が見つからない種類があります。市町村のハザードマップをご確認ください。', true);
-  else status('避難場所を選びました。必要なら上の欄で変更し、「印刷（PDF）」を押してください。');
+  if (fl.failed && eq.failed && sih.failed) status('避難場所・避難所データを読み込めませんでした。インターネット接続をご確認ください。', true);
+  else if (TYPES.some(t => cand[t].length < 2)) status('近くに登録された避難場所・避難所が2ヶ所未満の種類があります。市町村のハザードマップをご確認ください。', true);
+  else status('避難場所・避難所を選びました。必要なら上の欄で変更し、「印刷（PDF）」を押してください。');
 }
 
 function fillSelects() {
-  for (const t of ['fl','eq']) for (const i of [0,1]) {
+  for (const t of TYPES) for (const i of [0,1]) {
     const s = $(`s_${t}${i}`);
     s.innerHTML = cand[t].length
       ? cand[t].map((c, k) => `<option value="${k}">${esc(c.name)}（約${c.km.toFixed(1)}km）</option>`).join('') + '<option value="-1">（表示しない）</option>'
       : '<option value="-1">候補なし</option>';
-    s.value = cand[t][chosen[t][i]] ? chosen[t][i] : -1;
     if (!cand[t][chosen[t][i]]) chosen[t][i] = -1;
+    s.value = chosen[t][i];
   }
 }
-for (const t of ['fl','eq']) for (const i of [0,1]) $(`s_${t}${i}`).addEventListener('change', e => { chosen[t][i] = +e.target.value; drawShelters(false); });
+for (const t of TYPES) for (const i of [0,1]) $(`s_${t}${i}`).addEventListener('change', e => { chosen[t][i] = +e.target.value; drawShelters(false); });
 
 function picked() {
   const out = [];
-  for (const t of ['fl','eq']) chosen[t].forEach((k, i) => { if (k >= 0 && cand[t][k]) out.push({t, i, ...cand[t][k]}); });
+  for (const t of TYPES) chosen[t].forEach((k, i) => { if (k >= 0 && cand[t][k]) out.push({t, i, ...cand[t][k]}); });
+  // 同じ施設（50m以内）に複数の記号が重なるときは、2つ目以降を右上へ順にずらす
+  out.forEach((s, n) => { s.off = out.slice(0, n).filter(m => dist([s.lat,s.lng],[m.lat,m.lng]) < 0.05).length; });
   return out;
 }
 function drawShelters(fit) {
   shelMarkers.splice(0).forEach(m => map.removeLayer(m));
-  const ps = picked(), lbl = s => (s.t === 'fl' ? '洪' : '地') + (s.i + 1);
-  for (const s of ps) shelMarkers.push(L.marker([s.lat, s.lng], {icon:pinIcon(s.t, lbl(s))}).bindTooltip(s.name).addTo(map));
+  const ps = picked();
+  for (const s of ps) shelMarkers.push(L.marker([s.lat, s.lng], {icon:pinIcon(s), zIndexOffset: KIND[s.t].sq ? 200 : 0}).bindTooltip(s.name).addTo(map));
   const row = (t, i) => {
-    const k = chosen[t][i], s = cand[t][k], tag = `<span class="tag ${t}">${t==='fl'?'洪水':'地震'}${i?'②':'①'}</span>`;
-    return `<div>${tag}${s ? `${esc(s.name)}（約${s.km.toFixed(1)}km）` : '　'}</div>`;
+    const s = cand[t][chosen[t][i]];
+    return `<div><span class="tag ${t}">${KIND[t].tag}${KIND[t].no[i]}</span>${s ? `${esc(s.name)}（約${s.km.toFixed(1)}km）` : '　'}</div>`;
   };
-  $('shelList').innerHTML = row('fl',0) + row('eq',0) + row('fl',1) + row('eq',1);
+  $('shelList').innerHTML = row('fl',0) + row('eq',0) + row('fl',1) + row('eq',1) + row('hfl',0) + row('heq',0) + row('hfl',1) + row('heq',1)
+    + '<div class="cap">避難場所＝災害の危険から命を守るため、まず緊急に逃げる場所。避難所＝危険が去るまで、または家に戻れないときに滞在する施設。</div>';
   if (fit && home) {
     const b = L.latLngBounds([home.getLatLng(), ...ps.map(s => [s.lat, s.lng])]);
     map.fitBounds(b, {padding:[40,40], maxZoom:16});
   }
 }
-$('shelList').innerHTML = ['洪水①','地震①','洪水②','地震②'].map((t,i) => `<div><span class="tag ${i%2?'eq':'fl'}">${t}</span>　</div>`).join('');
+{ const empty = {fl:[-1,-1], eq:[-1,-1], hfl:[-1,-1], heq:[-1,-1]}; chosen = empty; drawShelters(false); chosen = {fl:[0,1], eq:[0,1], hfl:[0,1], heq:[0,1]}; }
 
 /* 保存済みの自宅を復元 */
 try {
@@ -303,10 +336,11 @@ function drawHouse(ctx, x, y) {
   ctx.fillStyle = '#c62828'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.lineJoin = 'round'; ctx.stroke();
   ctx.fillStyle = '#fff'; ctx.fillRect(11.5, 17, 5, 9); ctx.restore();
 }
-function drawPin(ctx, x, y, color, label) {
+function drawPin(ctx, x, y, color, label, sq) {
+  const shape = r => { ctx.beginPath(); if (sq) { ctx.roundRect ? ctx.roundRect(x-r, y-r, 2*r, 2*r, 3) : ctx.rect(x-r, y-r, 2*r, 2*r); } else ctx.arc(x, y, r, 0, Math.PI*2); };
   ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 3;
-  ctx.beginPath(); ctx.arc(x, y, 12, 0, Math.PI*2); ctx.fillStyle = '#fff'; ctx.fill();
-  ctx.shadowBlur = 0; ctx.beginPath(); ctx.arc(x, y, 10, 0, Math.PI*2); ctx.fillStyle = color; ctx.fill();
+  shape(12); ctx.fillStyle = '#fff'; ctx.fill();
+  ctx.shadowBlur = 0; shape(10); ctx.fillStyle = color; ctx.fill();
   ctx.fillStyle = '#fff'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText(label, x, y + 0.5); ctx.restore();
 }
@@ -326,7 +360,8 @@ function snapshotMap() {
   ctx.globalAlpha = 1;
   for (const s of picked()) {
     const pt = map.latLngToContainerPoint([s.lat, s.lng]);
-    drawPin(ctx, pt.x, pt.y, s.t === 'fl' ? '#1565c0' : '#e65100', (s.t === 'fl' ? '洪' : '地') + (s.i + 1));
+    const o = s.off * OFF;
+    drawPin(ctx, pt.x + o, pt.y - o, KIND[s.t].color, markLabel(s), KIND[s.t].sq);
   }
   if (home) { const pt = map.latLngToContainerPoint(home.getLatLng()); drawHouse(ctx, pt.x, pt.y); }
   return cv.toDataURL('image/png'); // CORS不可の場合はここで例外
